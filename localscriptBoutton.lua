@@ -1,6 +1,5 @@
 -- ============================================
--- 📱 زرز 🎯 - زر آخر زر تضغط عليه
--- للهاتف: loadstring(game:HttpGet("رابط_هذا_الكود"))()
+-- 📱 زرز 🎯 - تتبع أي زر في اللعبة بس
 -- ============================================
 
 local Players = game:GetService("Players")
@@ -9,221 +8,249 @@ local playerGui = player:WaitForChild("PlayerGui")
 
 print("🎯 زرز جاري التحميل...")
 
--- 🔧 المتغيرات الأساسية
+-- 🔧 المتغيرات
 local lastClickedButton = nil
-local buttonHistory = {}
-local activeConnections = {}
+local trackedButtons = {}
+local buttonConnections = {}
 
--- 🎨 إنشاء واجهة بسيطة
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "زرز_GUI"
-screenGui.ResetOnSpawn = false
-screenGui.Parent = playerGui
-
--- 📊 الإطار الرئيسي
-local mainFrame = Instance.new("Frame")
-mainFrame.Name = "MainFrame"
-mainFrame.Size = UDim2.new(0.95, 0, 0.4, 0)
-mainFrame.Position = UDim2.new(0.025, 0, 0.55, 0)
-mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 40)
-mainFrame.BackgroundTransparency = 0.1
-mainFrame.BorderSizePixel = 0
-mainFrame.Active = true
-mainFrame.Draggable = true
-mainFrame.Parent = screenGui
-
--- 🎯 العنوان
-local title = Instance.new("TextLabel")
-title.Text = "🎯 زرز - أخر زر"
-title.Size = UDim2.new(1, 0, 0.12, 0)
-title.Position = UDim2.new(0, 0, 0, 0)
-title.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
-title.TextColor3 = Color3.new(1, 1, 1)
-title.Font = Enum.Font.GothamBlack
-title.TextSize = 16
-title.TextScaled = true
-title.BorderSizePixel = 0
-title.Parent = mainFrame
-
--- 📱 معلومات الزر
-local infoBox = Instance.new("TextBox")
-infoBox.Name = "InfoBox"
-infoBox.Text = "🔄 اضغط على أي زر في اللعبة..."
-infoBox.Size = UDim2.new(0.96, 0, 0.65, 0)
-infoBox.Position = UDim2.new(0.02, 0, 0.14, 0)
-infoBox.MultiLine = true
-infoBox.TextWrapped = true
-infoBox.ClearTextOnFocus = false
-infoBox.BackgroundTransparency = 1
-infoBox.TextColor3 = Color3.fromRGB(0, 255, 0)
-infoBox.Font = Enum.Font.Code
-infoBox.TextSize = 12
-infoBox.TextXAlignment = Enum.TextXAlignment.Left
-infoBox.TextYAlignment = Enum.TextYAlignment.Top
-infoBox.Parent = mainFrame
-
--- 📋 زر نسخ
-local copyBtn = Instance.new("TextButton")
-copyBtn.Text = "📋 نسخ المعلومات"
-copyBtn.Size = UDim2.new(0.96, 0, 0.1, 0)
-copyBtn.Position = UDim2.new(0.02, 0, 0.8, 0)
-copyBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 200)
-copyBtn.TextColor3 = Color3.new(1, 1, 1)
-copyBtn.Font = Enum.Font.GothamBold
-copyBtn.TextSize = 14
-copyBtn.TextScaled = true
-copyBtn.Parent = mainFrame
-
--- 🔄 زر تحديث
-local refreshBtn = Instance.new("TextButton")
-refreshBtn.Text = "🔄 تحديث الأزرار"
-refreshBtn.Size = UDim2.new(0.96, 0, 0.1, 0)
-refreshBtn.Position = UDim2.new(0.02, 0, 0.91, 0)
-refreshBtn.BackgroundColor3 = Color3.fromRGB(150, 0, 150)
-refreshBtn.TextColor3 = Color3.new(1, 1, 1)
-refreshBtn.Font = Enum.Font.GothamBold
-refreshBtn.TextSize = 14
-refreshBtn.TextScaled = true
-refreshBtn.Parent = mainFrame
-
--- 🔍 دالة البحث عن السكريبتات
-function findScripts(button)
-    local foundScripts = {}
+-- 🎯 دالة تتبع أي زر
+function trackButton(button)
+    if not button or trackedButtons[button] then return end
     
-    -- 🔎 البحث في الزر نفسه
+    trackedButtons[button] = true
+    
+    local function onClick()
+        lastClickedButton = button
+        analyzeButton(button)
+    end
+    
+    -- محاولة ربط كل أنواع الأحداث
+    local connections = {}
+    
+    -- MouseButton1Click
+    local success, conn = pcall(function()
+        return button.MouseButton1Click:Connect(onClick)
+    end)
+    if success then table.insert(connections, conn) end
+    
+    -- Activated
+    success, conn = pcall(function()
+        return button.Activated:Connect(onClick)
+    end)
+    if success then table.insert(connections, conn) end
+    
+    -- MouseButton1Down
+    success, conn = pcall(function()
+        return button.MouseButton1Down:Connect(onClick)
+    end)
+    if success then table.insert(connections, conn) end
+    
+    -- MouseButton1Up
+    success, conn = pcall(function()
+        return button.MouseButton1Up:Connect(onClick)
+    end)
+    if success then table.insert(connections, conn) end
+    
+    -- TouchTap
+    success, conn = pcall(function()
+        return button.TouchTap:Connect(onClick)
+    end)
+    if success then table.insert(connections, conn) end
+    
+    buttonConnections[button] = connections
+end
+
+-- 🔍 دالة تحليل الزر
+function analyzeButton(button)
+    if not button then return end
+    
+    print("\n" .. string.rep("🎯", 40))
+    print("🎯 زر تم النقر عليه!")
+    print("📝 الاسم: " .. button.Name)
+    print("📁 النوع: " .. button.ClassName)
+    print("📍 المسار: " .. button:GetFullName())
+    print(string.rep("🎯", 40))
+    
+    -- البحث عن LocalScripts داخل الزر
+    local localScripts = {}
     for _, child in pairs(button:GetDescendants()) do
-        if child:IsA("LocalScript") or child:IsA("Script") then
+        if child:IsA("LocalScript") then
             local source = ""
-            pcall(function()
-                source = child.Source
-            end)
+            pcall(function() source = child.Source end)
             
-            table.insert(foundScripts, {
-                Type = child.ClassName,
+            table.insert(localScripts, {
                 Name = child.Name,
                 Path = child:GetFullName(),
-                Source = string.sub(source, 1, 500)
+                SourcePreview = string.sub(source, 1, 200)
             })
         end
     end
     
-    -- 🔎 البحث في الـ Parent
+    -- البحث في الـ Parent
+    local parentScripts = {}
     local parent = button.Parent
     if parent then
         for _, child in pairs(parent:GetDescendants()) do
-            if (child:IsA("LocalScript") or child:IsA("Script")) and 
-               child.Name:lower():find(button.Name:lower()) then
+            if child:IsA("LocalScript") and child.Name:find(button.Name) then
                 local source = ""
-                pcall(function()
-                    source = child.Source
-                end)
+                pcall(function() source = child.Source end)
                 
-                table.insert(foundScripts, {
-                    Type = child.ClassName,
+                table.insert(parentScripts, {
                     Name = child.Name,
                     Path = child:GetFullName(),
-                    Source = string.sub(source, 1, 500)
+                    Relationship = "Parent Script",
+                    SourcePreview = string.sub(source, 1, 200)
                 })
             end
         end
     end
     
-    -- 🔎 البحث عن Remotes
+    -- البحث عن Remotes
+    local remotesFound = {}
     for _, service in pairs({
         game:GetService("ReplicatedStorage"),
-        game:GetService("ServerScriptService"),
-        game:GetService("ServerStorage")
+        game:GetService("ServerScriptService")
     }) do
         pcall(function()
             for _, child in pairs(service:GetDescendants()) do
                 if (child:IsA("RemoteEvent") or child:IsA("RemoteFunction")) and
-                   child.Name:lower():find(button.Name:lower()) then
-                    table.insert(foundScripts, {
+                   child.Name:find(button.Name) then
+                    table.insert(remotesFound, {
                         Type = child.ClassName,
                         Name = child.Name,
-                        Path = child:GetFullName(),
-                        Source = "Remote - لا يوجد سورس"
+                        Path = child:GetFullName()
                     })
                 end
             end
         end)
     end
     
-    return foundScripts
-end
-
--- 🎯 دالة تحديث المعلومات
-function updateButtonInfo(button)
-    if not button then return end
+    -- عرض النتائج
+    print("\n📊 النتائج:")
+    print("📄 LocalScripts داخل الزر: " .. #localScripts)
+    print("📄 LocalScripts في الـ Parent: " .. #parentScripts)
+    print("🔗 Remotes مرتبطة: " .. #remotesFound)
     
-    -- حفظ الزر الأخير
-    lastClickedButton = button
-    
-    -- جمع المعلومات
-    local buttonName = button.Name
-    local buttonType = button.ClassName
-    local buttonPath = button:GetFullName()
-    local clickTime = os.date("%H:%M:%S")
-    
-    -- البحث عن السكريبتات
-    local scripts = findScripts(button)
-    
-    -- بناء النص
-    local infoText = ""
-    infoText = infoText .. "🎯 ==== معلومات آخر زر ====\n\n"
-    infoText = infoText .. "🔹 معلومات الزر:\n"
-    infoText = infoText .. "   الاسم: " .. buttonName .. "\n"
-    infoText = infoText .. "   النوع: " .. buttonType .. "\n"
-    infoText = infoText .. "   المسار: " .. buttonPath .. "\n"
-    infoText = infoText .. "   وقت النقر: " .. clickTime .. "\n\n"
-    
-    infoText = infoText .. "🔹 السكريبتات (" .. #scripts .. "):\n"
-    infoText = infoText .. string.rep("═", 40) .. "\n\n"
-    
-    if #scripts == 0 then
-        infoText = infoText .. "⚠️ لا توجد سكريبتات مرتبطة\n\n"
-    else
-        for i, script in ipairs(scripts) do
-            infoText = infoText .. "📄 " .. script.Type .. " #" .. i .. ":\n"
-            infoText = infoText .. "   الاسم: " .. script.Name .. "\n"
-            infoText = infoText .. "   المسار: " .. script.Path .. "\n"
-            
-            if script.Source and script.Source ~= "" then
-                infoText = infoText .. "   ═══════════\n"
-                infoText = infoText .. "   📝 الكود:\n"
-                infoText = infoText .. "   " .. script.Source .. "\n"
-                infoText = infoText .. "   ═══════════\n"
+    -- عرض تفاصيل LocalScripts
+    if #localScripts > 0 then
+        print("\n📝 LocalScripts داخل الزر:")
+        for i, script in ipairs(localScripts) do
+            print("  " .. i .. ". " .. script.Name)
+            if script.SourcePreview and script.SourcePreview ~= "" then
+                print("     📜: " .. script.SourcePreview)
             end
-            
-            infoText = infoText .. "\n"
         end
     end
     
-    infoText = infoText .. "🎯 ==== نهاية التقرير ====\n"
-    infoText = infoText .. "📱 تم التتبع بواسطة زرز\n"
-    infoText = infoText .. "🕐 " .. os.date("%Y-%m-%d %H:%M:%S")
+    -- عرض تفاصيل Remotes
+    if #remotesFound > 0 then
+        print("\n🔗 Remotes مرتبطة:")
+        for i, remote in ipairs(remotesFound) do
+            print("  " .. i .. ". " .. remote.Type .. ": " .. remote.Name)
+        end
+    end
     
-    -- تحديث الواجهة
-    infoBox.Text = infoText
+    -- إنشاء نص للمساعدة في النسخ
+    local infoText = "🎯 === معلومات الزر ===\n"
+    infoText = infoText .. "الاسم: " .. button.Name .. "\n"
+    infoText = infoText .. "النوع: " .. button.ClassName .. "\n"
+    infoText = infoText .. "المسار: " .. button:GetFullName() .. "\n"
+    infoText = infoText .. "الوقت: " .. os.date("%H:%M:%S") .. "\n\n"
     
-    -- طباعة في الكونسول
-    print("\n🎯 زر جديد تم النقر عليه!")
-    print("   الاسم: " .. buttonName)
-    print("   النوع: " .. buttonType)
-    print("   السكريبتات: " .. #scripts)
+    infoText = infoText .. "📄 LocalScripts داخل الزر (" .. #localScripts .. "):\n"
+    for i, script in ipairs(localScripts) do
+        infoText = infoText .. i .. ". " .. script.Name .. "\n"
+        infoText = infoText .. "   المسار: " .. script.Path .. "\n"
+        if script.SourcePreview and script.SourcePreview ~= "" then
+            infoText = infoText .. "   الكود: " .. script.SourcePreview .. "\n"
+        end
+        infoText = infoText .. "\n"
+    end
     
-    return infoText
+    infoText = infoText .. "🔗 Remotes مرتبطة (" .. #remotesFound .. "):\n"
+    for i, remote in ipairs(remotesFound) do
+        infoText = infoText .. i .. ". " .. remote.Type .. ": " .. remote.Name .. "\n"
+        infoText = infoText .. "   المسار: " .. remote.Path .. "\n\n"
+    end
+    
+    -- عرض في TextBox لو وجد
+    if scriptInfoBox then
+        scriptInfoBox.Text = infoText
+    else
+        -- إنشاء واجهة بسيطة لعرض المعلومات
+        createInfoGUI(infoText)
+    end
 end
 
--- 🔗 دالة ربط كل الأزرار
-function connectAllButtons()
-    -- فصل الاتصالات القديمة
-    for _, conn in pairs(activeConnections) do
-        pcall(function() conn:Disconnect() end)
-    end
-    activeConnections = {}
+-- 🎨 دالة إنشاء واجهة عرض المعلومات
+function createInfoGUI(infoText)
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "زرز_معلومات"
+    gui.ResetOnSpawn = false
+    gui.Parent = playerGui
     
-    -- بحث عن كل أنواع الأزرار
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0.9, 0, 0.8, 0)
+    frame.Position = UDim2.new(0.05, 0, 0.1, 0)
+    frame.BackgroundColor3 = Color3.fromRGB(20, 20, 40)
+    frame.BorderSizePixel = 0
+    frame.Active = true
+    frame.Draggable = true
+    frame.Parent = gui
+    
+    local title = Instance.new("TextLabel")
+    title.Text = "🎯 معلومات الزر"
+    title.Size = UDim2.new(1, 0, 0.08, 0)
+    title.Position = UDim2.new(0, 0, 0, 0)
+    title.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+    title.TextColor3 = Color3.new(1, 1, 1)
+    title.Font = Enum.Font.GothamBlack
+    title.TextSize = 14
+    title.Parent = frame
+    
+    scriptInfoBox = Instance.new("TextBox")
+    scriptInfoBox.Text = infoText
+    scriptInfoBox.Size = UDim2.new(0.96, 0, 0.85, 0)
+    scriptInfoBox.Position = UDim2.new(0.02, 0, 0.1, 0)
+    scriptInfoBox.MultiLine = true
+    scriptInfoBox.TextWrapped = false
+    scriptInfoBox.ClearTextOnFocus = false
+    scriptInfoBox.BackgroundTransparency = 1
+    scriptInfoBox.TextColor3 = Color3.fromRGB(0, 255, 0)
+    scriptInfoBox.Font = Enum.Font.Code
+    scriptInfoBox.TextSize = 11
+    scriptInfoBox.TextXAlignment = Enum.TextXAlignment.Left
+    scriptInfoBox.TextYAlignment = Enum.TextYAlignment.Top
+    scriptInfoBox.Parent = frame
+    
+    -- تحديد النص تلقائياً للنسخ
+    scriptInfoBox:CaptureFocus()
+    scriptInfoBox.SelectionStart = 1
+    scriptInfoBox.CursorPosition = #infoText
+    
+    local closeBtn = Instance.new("TextButton")
+    closeBtn.Text = "✅ انسخ النص (CTRL+C)"
+    closeBtn.Size = UDim2.new(0.96, 0, 0.06, 0)
+    closeBtn.Position = UDim2.new(0.02, 0, 0.96, 0)
+    closeBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+    closeBtn.TextColor3 = Color3.new(1, 1, 1)
+    closeBtn.Font = Enum.Font.GothamBold
+    closeBtn.TextSize = 14
+    closeBtn.Parent = frame
+    
+    closeBtn.MouseButton1Click:Connect(function()
+        gui:Destroy()
+        scriptInfoBox = nil
+    end)
+    
+    return gui
+end
+
+-- 🔍 دالة البحث عن الأزرار وتتبعها
+function scanAndTrackButtons()
+    print("🔍 جاري البحث عن الأزرار...")
+    
+    -- أنواع الأزرار للبحث عنها
     local buttonTypes = {
         "TextButton",
         "ImageButton",
@@ -234,66 +261,32 @@ function connectAllButtons()
         "TooltipButton",
         "PurchaseButton",
         "RobuxButton",
-        "GamepassButton"
+        "GamepassButton",
+        "GuiButton"
     }
     
-    local totalButtons = 0
+    local foundCount = 0
     
-    -- البحث في كل الأماكن
-    local searchLocations = {
+    -- البحث في أماكن مختلفة
+    local locations = {
         playerGui,
-        game:GetService("StarterGui"),
         game:GetService("Workspace"),
+        game:GetService("StarterGui"),
         game:GetService("ReplicatedStorage"),
         game:GetService("ServerScriptService")
     }
     
-    for _, location in pairs(searchLocations) do
+    for _, location in pairs(locations) do
         pcall(function()
             for _, obj in pairs(location:GetDescendants()) do
-                -- تحقق إذا كان من أنواع الأزرار
-                local isButton = false
+                -- التحقق إذا كان من أنواع الأزرار
                 for _, btnType in pairs(buttonTypes) do
                     if obj.ClassName == btnType then
-                        isButton = true
-                        break
-                    end
-                end
-                
-                if isButton then
-                    -- محاولة ربط بـ MouseButton1Click
-                    local success, conn = pcall(function()
-                        return obj.MouseButton1Click:Connect(function()
-                            updateButtonInfo(obj)
-                        end)
-                    end)
-                    
-                    if success and conn then
-                        table.insert(activeConnections, conn)
-                        totalButtons = totalButtons + 1
-                    else
-                        -- محاولة ربط بـ Activated
-                        success, conn = pcall(function()
-                            return obj.Activated:Connect(function()
-                                updateButtonInfo(obj)
-                            end)
-                        end)
-                        
-                        if success and conn then
-                            table.insert(activeConnections, conn)
-                            totalButtons = totalButtons + 1
-                        else
-                            -- محاولة ربط بـ MouseButton1Down
-                            success, conn = pcall(function()
-                                return obj.MouseButton1Down:Connect(function()
-                                    updateButtonInfo(obj)
-                                end)
-                            end)
-                            
-                            if success and conn then
-                                table.insert(activeConnections, conn)
-                                totalButtons = totalButtons + 1
-                            end
+                        -- تجاهل أزرار السكريبت نفسه
+                        if not obj:IsDescendantOf(script.Parent) then
+                            trackButton(obj)
+                            foundCount = foundCount + 1
+                            break
                         end
                     end
                 end
@@ -301,113 +294,71 @@ function connectAllButtons()
         end)
     end
     
-    print("✅ تم ربط " .. totalButtons .. " زر")
-    infoBox.Text = "✅ جاهز! اضغط على أي زر\n\n🔄 تم ربط " .. totalButtons .. " زر"
-end
-
--- 📋 دالة نسخ المعلومات
-function copyToClipboard()
-    if lastClickedButton then
-        -- عرض نافذة النسخ
-        local copyGui = Instance.new("ScreenGui")
-        copyGui.Parent = playerGui
-        
-        local copyFrame = Instance.new("Frame")
-        copyFrame.Size = UDim2.new(0.95, 0, 0.8, 0)
-        copyFrame.Position = UDim2.new(0.025, 0, 0.1, 0)
-        copyFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 30)
-        copyFrame.Parent = copyGui
-        
-        local copyBox = Instance.new("TextBox")
-        copyBox.Text = infoBox.Text
-        copyBox.Size = UDim2.new(0.9, 0, 0.85, 0)
-        copyBox.Position = UDim2.new(0.05, 0, 0.05, 0)
-        copyBox.MultiLine = true
-        copyBox.TextWrapped = true
-        copyBox.ClearTextOnFocus = false
-        copyBox.BackgroundTransparency = 0.5
-        copyBox.BackgroundColor3 = Color3.fromRGB(30, 30, 50)
-        copyBox.TextColor3 = Color3.fromRGB(0, 255, 0)
-        copyBox.Font = Enum.Font.Code
-        copyBox.TextSize = 12
-        copyBox.TextXAlignment = Enum.TextXAlignment.Left
-        copyBox.TextYAlignment = Enum.TextYAlignment.Top
-        copyBox.Parent = copyFrame
-        
-        -- تحديد النص تلقائياً
-        copyBox:CaptureFocus()
-        copyBox.SelectionStart = 1
-        copyBox.CursorPosition = #copyBox.Text
-        
-        -- زر الإغلاق
-        local closeBtn = Instance.new("TextButton")
-        closeBtn.Text = "✅ النص محدد - انسخ الآن (CTRL+C)"
-        closeBtn.Size = UDim2.new(0.9, 0, 0.08, 0)
-        closeBtn.Position = UDim2.new(0.05, 0, 0.92, 0)
-        closeBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
-        closeBtn.TextColor3 = Color3.new(1, 1, 1)
-        closeBtn.Font = Enum.Font.GothamBold
-        closeBtn.TextSize = 14
-        closeBtn.Parent = copyFrame
-        
-        closeBtn.MouseButton1Click:Connect(function()
-            copyGui:Destroy()
-            copyBtn.Text = "✅ تم النسخ!"
-            task.wait(1)
-            copyBtn.Text = "📋 نسخ المعلومات"
-        end)
-    else
-        copyBtn.Text = "⚠️ اضغط على زر أولاً!"
-        task.wait(1)
-        copyBtn.Text = "📋 نسخ المعلومات"
-    end
-end
-
--- 🔄 أحداث الأزرار
-copyBtn.MouseButton1Click:Connect(copyToClipboard)
-
-refreshBtn.MouseButton1Click:Connect(function()
-    refreshBtn.Text = "⏳ جاري البحث..."
-    refreshBtn.BackgroundColor3 = Color3.fromRGB(255, 150, 0)
+    print("✅ تم تتبع " .. foundCount .. " زر في اللعبة")
     
-    task.spawn(function()
-        connectAllButtons()
-        
-        refreshBtn.Text = "✅ تم التحديث"
-        refreshBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
-        
-        task.wait(1)
-        refreshBtn.Text = "🔄 تحديث الأزرار"
-        refreshBtn.BackgroundColor3 = Color3.fromRGB(150, 0, 150)
+    -- مراقبة الأزرار الجديدة
+    game.DescendantAdded:Connect(function(obj)
+        wait(0.1)
+        for _, btnType in pairs(buttonTypes) do
+            if obj.ClassName == btnType then
+                if not obj:IsDescendantOf(script.Parent) then
+                    trackButton(obj)
+                end
+                break
+            end
+        end
     end)
-end)
+end
 
--- 🚀 البدء التلقائي
+-- 🎨 إنشاء زر مساعد في الشاشة
+function createHelperButton()
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "زرز_مساعد"
+    gui.ResetOnSpawn = false
+    gui.Parent = playerGui
+    
+    local btn = Instance.new("TextButton")
+    btn.Text = "🎯 زرز"
+    btn.Size = UDim2.new(0, 60, 0, 60)
+    btn.Position = UDim2.new(1, -70, 0.5, -30)
+    btn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamBlack
+    btn.TextSize = 16
+    btn.BorderSizePixel = 0
+    btn.Parent = gui
+    
+    btn.MouseButton1Click:Connect(function()
+        if lastClickedButton then
+            analyzeButton(lastClickedButton)
+        else
+            print("⚠️ اضغط على أي زر في اللعبة أولاً!")
+        end
+    end)
+    
+    return btn
+end
+
+-- 🚀 بدء التشغيل
 task.spawn(function()
     wait(1)
-    connectAllButtons()
     
     print("\n" .. string.rep("🎯", 40))
-    print("🎯 زرز - جاهز للاستخدام!")
+    print("🎯 زرز - جاهز للعمل!")
     print("📱 اضغط على أي زر في اللعبة")
-    print("📋 ثم اضغط على 'نسخ المعلومات'")
+    print("🎯 ثم اضغط على زر 'زرز' في الشاشة")
     print(string.rep("🎯", 40))
     
-    infoBox.Text = "✅ جاهز!\n\nاضغط على أي زر في اللعبة\nثم اضغط على 📋 نسخ المعلومات"
-end)
-
--- رابط إضافي لأزرار الدخول
-task.spawn(function()
-    wait(3)
+    -- تتبع الأزرار
+    scanAndTrackButtons()
     
-    -- البحث عن أزرار Gamepass
-    for _, obj in pairs(game:GetDescendants()) do
-        if obj.Name:lower():find("gamepass") or 
-           obj.Name:lower():find("robux") or 
-           obj.Name:lower():find("purchase") or
-           obj.Name:lower():find("buy") then
-           
-           print("💰 وجدت زر شراء: " .. obj.Name)
-        end
-    end
+    -- إنشاء زر المساعد
+    createHelperButton()
+    
+    -- رسالة تذكير
+    wait(3)
+    print("\n💡 تلميحة:")
+    print("1. اضغط على أي زر في اللعبة")
+    print("2. اضغط على زر 🎯 زرز في الشاشة")
+    print("3. انسخ المعلومات من النافذة")
 end)
